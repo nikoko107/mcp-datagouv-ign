@@ -9,10 +9,13 @@ Serveur MCP complet permettant à Claude d'accéder aux données publiques fran�
 - Informations sur les organisations
 - Réutilisations de données
 
-### 2. **IGN Géoplateforme** - Services cartographiques nationaux
+### 2. **IGN Géoplateforme** (`data.geopf.fr`) - Services cartographiques nationaux
 - **WMTS** : Tuiles de cartes pré-générées (rapide)
 - **WMS** : Cartes à la demande (personnalisable)
 - **WFS** : Données vectorielles (analyse)
+- **Navigation** : Calcul d'itinéraires et d'isochrones/isodistances
+
+> Ces outils appellent directement les services publics de la Géoplateforme IGN (`data.geopf.fr`), qui a remplacé l'ancien Géoportail (`wxs.ign.fr`) et ne nécessite plus de clé d'API pour les couches en accès libre.
 
 ### 3. **API Adresse** - Géocodage national
 - Convertir adresses → coordonnées GPS
@@ -56,7 +59,7 @@ pip install -r requirements.txt
 
 Fermez complètement Claude Desktop et relancez-le.
 
-## 🛠️ Outils disponibles (24 au total)
+## 🛠️ Outils disponibles (26 au total)
 
 ### Data.gouv.fr (6 outils)
 - `search_datasets` - Rechercher des jeux de données
@@ -66,7 +69,7 @@ Fermez complètement Claude Desktop et relancez-le.
 - `search_reuses` - Rechercher des réutilisations
 - `get_dataset_resources` - Lister les fichiers d'un dataset
 
-### IGN Géoplateforme (9 outils)
+### IGN Géoplateforme (11 outils)
 - `list_wmts_layers` - Lister les couches WMTS
 - `search_wmts_layers` - Rechercher des couches WMTS
 - `get_wmts_tile_url` - URL de tuile WMTS
@@ -76,6 +79,8 @@ Fermez complètement Claude Desktop et relancez-le.
 - `list_wfs_features` - Lister les features WFS
 - `search_wfs_features` - Rechercher des features WFS
 - `get_wfs_features` - Récupérer des données vectorielles
+- `calculate_route` - Calculer un itinéraire (voiture, piéton)
+- `calculate_isochrone` - Calculer une zone accessible (isochrone/isodistance)
 
 ### API Adresse (3 outils)
 - `geocode_address` - Adresse → GPS
