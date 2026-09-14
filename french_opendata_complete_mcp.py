@@ -19,6 +19,13 @@ from mcp.types import Tool, TextContent
 import mcp.server.stdio
 
 from ign_geo_services import IGNGeoServices
+from response_cache import (
+    cache_response,
+    should_cache_response,
+    get_cached_data,
+    list_cached_items,
+    export_cached_data,
+)
 
 # Configuration
 API_BASE_URL = "https://www.data.gouv.fr/api/1"
@@ -390,6 +397,44 @@ async def list_tools() -> list[Tool]:
                 "required": ["code"],
             },
         ),
+
+        # ====================================================================
+        # CACHE (réponses volumineuses)
+        # ====================================================================
+        Tool(
+            name="get_cached_data",
+            description=(
+                "Récupérer les métadonnées d'une réponse mise en cache (itinéraire, isochrone, "
+                "features WFS) via son cache_id, obtenu depuis un outil qui a répondu avec "
+                "'cached: true'. Ne renvoie JAMAIS les données brutes complètes pour préserver "
+                "le contexte : utilisez export_cached_data pour obtenir le fichier complet."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "cache_id": {"type": "string", "description": "ID du cache (ex: 'calculate_route_1234567890_a1b2c3d4')"},
+                    "include_full_data": {"type": "boolean", "default": False, "description": "Déprécié, ignoré"},
+                },
+                "required": ["cache_id"],
+            },
+        ),
+        Tool(
+            name="list_cached_data",
+            description="Lister toutes les réponses actuellement en cache (non expirées) avec leurs métadonnées et résumés.",
+            inputSchema={"type": "object", "properties": {}},
+        ),
+        Tool(
+            name="export_cached_data",
+            description="Exporter le fichier JSON complet d'une réponse mise en cache vers un chemin sur le disque de l'utilisateur (ex: ~/Downloads/route.json).",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "cache_id": {"type": "string", "description": "ID du cache à exporter"},
+                    "output_path": {"type": "string", "description": "Chemin de destination, ex: ~/Downloads/route.json"},
+                },
+                "required": ["cache_id", "output_path"],
+            },
+        ),
     ]
 
 
@@ -587,6 +632,9 @@ async def call_tool(name: str, arguments: Any) -> list[TextContent]:
             response.raise_for_status()
             data = response.json()
 
+            if should_cache_response(data, "get_wfs_features"):
+                data = cache_response(data, "get_wfs_features", arguments)
+
             return [TextContent(type="text", text=json.dumps(data, ensure_ascii=False, indent=2))]
 
         elif name == "calculate_route":
@@ -603,6 +651,8 @@ async def call_tool(name: str, arguments: Any) -> list[TextContent]:
                 intermediates=arguments.get("intermediates"),
                 constraints=arguments.get("constraints")
             )
+            if should_cache_response(result, "calculate_route"):
+                result = cache_response(result, "calculate_route", arguments)
             return [TextContent(type="text", text=json.dumps(result, ensure_ascii=False, indent=2))]
 
         elif name == "calculate_isochrone":
@@ -617,6 +667,8 @@ async def call_tool(name: str, arguments: Any) -> list[TextContent]:
                 direction=arguments.get("direction", "departure"),
                 constraints=arguments.get("constraints")
             )
+            if should_cache_response(result, "calculate_isochrone"):
+                result = cache_response(result, "calculate_isochrone", arguments)
             return [TextContent(type="text", text=json.dumps(result, ensure_ascii=False, indent=2))]
 
         # ====================================================================
@@ -755,7 +807,31 @@ async def call_tool(name: str, arguments: Any) -> list[TextContent]:
             data = response.json()
             
             return [TextContent(type="text", text=json.dumps(data, ensure_ascii=False, indent=2))]
-        
+
+        # ====================================================================
+        # CACHE (réponses volumineuses)
+        # ====================================================================
+
+        elif name == "get_cached_data":
+            cached = get_cached_data(
+                arguments["cache_id"],
+                arguments.get("include_full_data", False),
+            )
+            if cached is None:
+                return [TextContent(
+                    type="text",
+                    text=json.dumps({"error": "Cache not found or expired", "cache_id": arguments["cache_id"]}, ensure_ascii=False, indent=2)
+                )]
+            return [TextContent(type="text", text=json.dumps(cached, ensure_ascii=False, indent=2))]
+
+        elif name == "list_cached_data":
+            items = list_cached_items()
+            return [TextContent(type="text", text=json.dumps(items, ensure_ascii=False, indent=2))]
+
+        elif name == "export_cached_data":
+            result = export_cached_data(arguments["cache_id"], arguments["output_path"])
+            return [TextContent(type="text", text=json.dumps(result, ensure_ascii=False, indent=2))]
+
         else:
             raise ValueError(f"Unknown tool: {name}")
 
